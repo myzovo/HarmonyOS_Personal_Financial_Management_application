@@ -59,27 +59,19 @@ function escapeCSVField(field: string): string {
  * 提供将账单数据导出为 JSON 和 CSV 文件的功能
  */
 export class FileUtils {
-  /**
-   * 确保导出目录存在，不存在则逐级创建
-   * @param dirPath 目录路径
-   */
-  private static ensureDir(dirPath: string): void {
-    try {
-      fileIo.accessSync(dirPath)
-      // 目录已存在
-      return
-    } catch {
-      // 目录不存在，先确保父目录存在
-      const lastSlash = dirPath.lastIndexOf('/')
-      if (lastSlash > 0) {
-        FileUtils.ensureDir(dirPath.substring(0, lastSlash))
-      }
-      try {
-        fileIo.mkdirSync(dirPath)
-      } catch {
-        // 并发或其他原因导致目录已存在，忽略
-      }
+  private static async writeExportFile(dirPath: string, fileName: string, content: string): Promise<string> {
+    if (!await fileIo.access(dirPath)) {
+      await fileIo.mkdir(dirPath, true)
     }
+
+    const filePath: string = `${dirPath}/${fileName}`
+    const file: fileIo.File = await fileIo.open(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY)
+    try {
+      await fileIo.write(file.fd, content)
+    } finally {
+      await fileIo.close(file)
+    }
+    return filePath
   }
 
   /**
@@ -96,18 +88,12 @@ export class FileUtils {
 
       // 构建完整的文件保存路径（公共下载目录）
       const downloadDir = '/data/storage/el2/base/downloads'
-      const filePath = `${downloadDir}/${fileName}`
-
-      // 确保目录存在
-      FileUtils.ensureDir(downloadDir)
 
       // 将账单数据转换为格式化的 JSON 字符串
       const jsonData = JSON.stringify(bills, null, 2)
 
       // 使用 fileIo 写入文件
-      const file = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY)
-      fileIo.writeSync(file.fd, jsonData)
-      fileIo.closeSync(file)
+      const filePath: string = await FileUtils.writeExportFile(downloadDir, fileName, jsonData)
 
       console.info('FileUtils', `JSON 文件导出成功: ${filePath}`)
       return filePath
@@ -132,10 +118,6 @@ export class FileUtils {
 
       // 构建完整的文件保存路径（公共下载目录）
       const downloadDir = '/data/storage/el2/base/downloads'
-      const filePath = `${downloadDir}/${fileName}`
-
-      // 确保目录存在
-      FileUtils.ensureDir(downloadDir)
 
       // 构建 CSV 内容
       // 添加 BOM 头以确保 Excel 正确识别中文编码
@@ -161,9 +143,7 @@ export class FileUtils {
       const csvContent = BOM + header + '\n' + rows.join('\n')
 
       // 使用 fileIo 写入文件
-      const file = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY)
-      fileIo.writeSync(file.fd, csvContent)
-      fileIo.closeSync(file)
+      const filePath: string = await FileUtils.writeExportFile(downloadDir, fileName, csvContent)
 
       console.info('FileUtils', `CSV 文件导出成功: ${filePath}`)
       return filePath

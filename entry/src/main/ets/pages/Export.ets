@@ -253,15 +253,16 @@ struct Export {
       }
 
       // 根据格式调用对应的导出方法
+      const format: ExportFormat = this.selectedFormat
       let filePath: string = ''
-      if (this.selectedFormat === ExportFormat.JSON) {
+      if (format === ExportFormat.JSON) {
         filePath = await FileUtils.exportToJSON(bills)
       } else {
         filePath = await FileUtils.exportToCSV(bills)
       }
 
       // 导出成功，计算文件大小（通过文件路径估算）
-      const fileSize: string = this.estimateFileSize(bills.length, this.selectedFormat)
+      const fileSize: string = this.estimateFileSize(bills.length, format)
 
       // 更新导出结果状态
       this.exportFilePath = filePath
@@ -270,7 +271,7 @@ struct Export {
       this.exportSuccess = true
 
       // 添加到导出历史
-      this.addExportHistory(filePath, bills.length)
+      this.addExportHistory(filePath, bills.length, format)
 
       promptAction.showToast({ message: '导出成功', duration: 2000 })
       console.info('Export', `导出成功: ${filePath}`)
@@ -293,11 +294,12 @@ struct Export {
    * 添加一条导出历史记录
    * @param filePath 导出文件路径
    * @param count 导出账单数量
+   * @param format 本次导出使用的格式
    */
-  addExportHistory(filePath: string, count: number): void {
+  addExportHistory(filePath: string, count: number, format: ExportFormat): void {
     const now: Date = new Date()
     const timeStr: string = formatDate(now, 'YYYY-MM-DD HH:mm:ss')
-    const formatStr: string = this.selectedFormat === ExportFormat.JSON ? 'JSON' : 'CSV'
+    const formatStr: string = format === ExportFormat.JSON ? 'JSON' : 'CSV'
 
     const item: ExportHistoryItem = {
       time: timeStr,
